@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0b0e14;
+    --surface: #131720;
+    --card: #181e2b;
+    --border: #232b3e;
+    --accent1: #4f8eff;
+    --accent2: #ff5f87;
+    --accent3: #3deba8;
+    --accent4: #f6c642;
+    --text: #e8ecf4;
+    --muted: #7a8399;
+    --nlp-color: #4f8eff;
+    --vision-color: #3deba8;
+    --tabular-color: #f6c642;
+  }
+
+  body {
+    font-family: 'DM Mono', monospace;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding: 32px 24px;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+
+  .eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.25em;
+    color: var(--accent1);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(24px, 4vw, 40px);
+    font-weight: 800;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #e8ecf4 0%, #4f8eff 50%, #3deba8 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 0.05em;
+  }
+
+  /* Domain filter tabs */
+  .filters {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+
+  .filter-btn {
+    padding: 7px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .filter-btn:hover { border-color: var(--accent1); color: var(--text); }
+  .filter-btn.active { background: var(--accent1); border-color: var(--accent1); color: #fff; }
+  .filter-btn[data-domain="NLP"].active { background: var(--nlp-color); border-color: var(--nlp-color); }
+  .filter-btn[data-domain="Vision"].active { background: var(--vision-color); border-color: var(--vision-color); color: #0b0e14; }
+  .filter-btn[data-domain="Tabular"].active { background: var(--tabular-color); border-color: var(--tabular-color); color: #0b0e14; }
+
+  /* Score bar utility */
+  .bar-track {
+    height: 6px;
+    border-radius: 99px;
+    background: var(--border);
+    overflow: hidden;
+    min-width: 80px;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 99px;
+    transition: width 0.8s cubic-bezier(.23,1,.32,1);
+  }
+
+  /* Decision Matrix Table */
+  .matrix-wrap {
+    overflow-x: auto;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    margin-bottom: 40px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 720px;
+  }
+
+  thead tr {
+    background: var(--surface);
+  }
+
+  th {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 16px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    vertical-align: middle;
+  }
+
+  tbody tr {
+    background: var(--card);
+    transition: background 0.15s;
+  }
+  tbody tr:hover { background: #1e2535; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr.hidden { display: none; }
+
+  .model-name {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--text);
+    display: block;
+  }
+  .model-sub {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    display: block;
+  }
+
+  .domain-tag {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .tag-NLP { background: rgba(79,142,255,0.15); color: var(--nlp-color); border: 1px solid rgba(79,142,255,0.3); }
+  .tag-Vision { background: rgba(61,235,168,0.12); color: var(--vision-color); border: 1px solid rgba(61,235,168,0.3); }
+  .tag-Tabular { background: rgba(246,198,66,0.12); color: var(--tabular-color); border: 1px solid rgba(246,198,66,0.3); }
+
+  .score-cell { min-width: 110px; }
+  .score-label { font-size: 11px; margin-bottom: 5px; display: flex; justify-content: space-between; }
+  .score-val { color: var(--text); font-weight: 500; }
+  .score-max { color: var(--muted); }
+
+  .rating-dots {
+    display: flex; gap: 5px; align-items: center;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    border: 1px solid var(--border);
+    transition: background 0.3s;
+  }
+  .dot.filled { border-color: transparent; }
+
+  .size-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .rec-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .rec-edge { background: rgba(255,95,135,0.1); color: var(--accent2); border: 1px solid rgba(255,95,135,0.25); }
+  .rec-balanced { background: rgba(79,142,255,0.1); color: var(--accent1); border: 1px solid rgba(79,142,255,0.25); }
+  .rec-speed { background: rgba(61,235,168,0.1); color: var(--accent3); border: 1px solid rgba(61,235,168,0.25); }
+  .rec-interp { background: rgba(246,198,66,0.1); color: var(--tabular-color); border: 1px solid rgba(246,198,66,0.25); }
+
+  /* Radar / Summary Cards */
+  .cards-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin-bottom: 40px;
+  }
+
+  .summary-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+    transition: border-color 0.2s, transform 0.2s;
+    cursor: default;
+  }
+  .summary-card:hover { border-color: var(--accent1); transform: translateY(-2px); }
+
+  .card-domain { font-size: 10px; letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 8px; }
+  .card-name { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 800; margin-bottom: 4px; }
+  .card-tagline { font-size: 11px; color: var(--muted); margin-bottom: 16px; line-height: 1.5; }
+
+  .mini-bars { display: flex; flex-direction: column; gap: 8px; }
+  .mini-bar-row { display: flex; flex-direction: column; gap: 3px; }
+  .mini-bar-label { font-size: 10px; color: var(--muted); letter-spacing: 0.05em; display: flex; justify-content: space-between; }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin-bottom: 32px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* Section headers */
+  .section-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  /* Tooltip */
+  .tooltip { position: relative; display: inline-block; }
+  .tooltip .tt-text {
+    visibility: hidden; opacity: 0; width: 180px;
+    background: #1e2535; color: var(--text);
+    font-size: 11px; line-height: 1.5;
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px;
+    position: absolute; bottom: 130%; left: 50%; transform: translateX(-50%);
+    transition: opacity 0.15s; z-index: 10; pointer-events: none;
+  }
+  .tooltip:hover .tt-text { visibility: visible; opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="eyebrow">AI / ML Portfolio Project</div>
+  <h1>Pre-Trained Model<br>Decision Matrix</h1>
+  <div class="subtitle">Trade-off analysis across NLP, Computer Vision, and Tabular domains</div>
+</div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot" style="background:#4f8eff"></div> NLP / Generative AI</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#3deba8"></div> Computer Vision</div>
+  <div class="legend-item"><div class="legend-dot" style="background:#f6c642"></div> Tabular Data</div>
+</div>
+
+<div class="filters">
+  <button class="filter-btn active" data-domain="All" onclick="filterDomain('All')">All Models</button>
+  <button class="filter-btn" data-domain="NLP" onclick="filterDomain('NLP')">NLP / Gen AI</button>
+  <button class="filter-btn" data-domain="Vision" onclick="filterDomain('Vision')">Computer Vision</button>
+  <button class="filter-btn" data-domain="Tabular" onclick="filterDomain('Tabular')">Tabular</button>
+</div>
+
+<!-- Summary Cards -->
+<div class="section-label">Model Snapshot</div>
+<div class="cards-row" id="cardsRow"></div>
+
+<!-- Full Matrix Table -->
+<div class="section-label">Full Decision Matrix</div>
+<div class="matrix-wrap">
+  <table id="matrixTable">
+    <thead>
+      <tr>
+        <th>Model</th>
+        <th>Domain</th>
+        <th>Size / Parameters</th>
+        <th>Accuracy</th>
+        <th>Speed</th>
+        <th>Interpretability</th>
+        <th>Best For</th>
+      </tr>
+    </thead>
+    <tbody id="matrixBody"></tbody>
+  </table>
+</div>
+
+<script>
+const models = [
+  {
+    name: "GPT-4",
+    sub: "OpenAI / 2023",
+    domain: "NLP",
+    tagline: "State-of-the-art generative language model for reasoning, coding, and complex NLP tasks.",
+    size: "~1.76T params",
+    sizeNote: "Very Large",
+    accuracy: 92,
+    accuracyLabel: "~92% MMLU",
+    speed: 28,
+    speedLabel: "~30 tok/s (API)",
+    interp: 15,
+    interpLabel: "Low",
+    interpDots: 1,
+    color: "#4f8eff",
+    rec: { cls: "rec-edge", label: "Max Accuracy" },
+    bestFor: "Complex NLP, code generation, reasoning",
+  },
+  {
+    name: "BERT-Base",
+    sub: "Google / 2018",
+    domain: "NLP",
+    tagline: "Bidirectional encoder for classification, NER, and question answering at modest compute cost.",
+    size: "110M params",
+    sizeNote: "Medium",
+    accuracy: 84,
+    accuracyLabel: "84.8% GLUE",
+    speed: 72,
+    speedLabel: "~72ms/sample",
+    interp: 35,
+    interpLabel: "Low–Mid",
+    interpDots: 2,
+    color: "#4f8eff",
+    rec: { cls: "rec-balanced", label: "Balanced" },
+    bestFor: "Text classification, NER, Q&A",
+  },
+  {
+    name: "MobileNetV3",
+    sub: "Google / 2019",
+    domain: "Vision",
+    tagline: "Lightweight CNN designed for on-device inference with minimal memory and power draw.",
+    size: "5.4M params",
+    sizeNote: "Small",
+    accuracy: 75,
+    accuracyLabel: "75.2% ImageNet",
+    speed: 95,
+    speedLabel: "~3ms / image",
+    interp: 45,
+    interpLabel: "Mid (CAM)",
+    interpDots: 3,
+    color: "#3deba8",
+    rec: { cls: "rec-speed", label: "Edge / Mobile" },
+    bestFor: "Real-time mobile inference, IoT devices",
+  },
+  {
+    name: "EfficientNetB7",
+    sub: "Google / 2019",
+    domain: "Vision",
+    tagline: "Compound-scaled CNN achieving near-SOTA ImageNet accuracy with measured compute budget.",
+    size: "66M params",
+    sizeNote: "Large",
+    accuracy: 88,
+    accuracyLabel: "84.3% ImageNet",
+    speed: 52,
+    speedLabel: "~35ms / image",
+    interp: 40,
+    interpLabel: "Mid (GradCAM)",
+    interpDots: 3,
+    color: "#3deba8",
+    rec: { cls: "rec-edge", label: "High Accuracy" },
+    bestFor: "Medical imaging, quality control",
+  },
+  {
+    name: "XGBoost",
+    sub: "Chen & Guestrin / 2016",
+    domain: "Tabular",
+    tagline: "Gradient boosting on decision trees — the go-to for structured data competitions and production ML.",
+    size: "<1MB model",
+    sizeNote: "Tiny",
+    accuracy: 90,
+    accuracyLabel: "Top Kaggle benchmark",
+    speed: 98,
+    speedLabel: "<1ms / row",
+    interp: 80,
+    interpLabel: "High (SHAP)",
+    interpDots: 4,
+    color: "#f6c642",
+    rec: { cls: "rec-interp", label: "Interpretable" },
+    bestFor: "Finance, fraud detection, structured prediction",
+  },
+  {
+    name: "LightGBM",
+    sub: "Microsoft / 2017",
+    domain: "Tabular",
+    tagline: "Leaf-wise tree boosting with histogram algorithms for fast training on large tabular datasets.",
+    size: "<1MB model",
+    sizeNote: "Tiny",
+    accuracy: 89,
+    accuracyLabel: "Comparable to XGBoost",
+    speed: 99,
+    speedLabel: "Fastest boosting",
+    interp: 75,
+    interpLabel: "High (SHAP)",
+    interpDots: 4,
+    color: "#f6c642",
+    rec: { cls: "rec-speed", label: "Speed King" },
+    bestFor: "Large-scale tabular, real-time scoring",
+  },
+];
+
+function domainColor(domain) {
+  return domain === 'NLP' ? '#4f8eff' : domain === 'Vision' ? '#3deba8' : '#f6c642';
+}
+
+function renderDots(n, color) {
+  let html = '<div class="rating-dots">';
+  for (let i = 0; i < 5; i++) {
+    const filled = i < n;
+    html += `<div class="dot${filled?' filled':''}" style="${filled?'background:'+color:''}"></div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+function buildCards(data) {
+  return data.map(m => `
+    <div class="summary-card">
+      <div class="card-domain" style="color:${domainColor(m.domain)}">${m.domain}</div>
+      <div class="card-name" style="color:${m.color}">${m.name}</div>
+      <div class="card-tagline">${m.tagline}</div>
+      <div class="mini-bars">
+        <div class="mini-bar-row">
+          <div class="mini-bar-label"><span>Accuracy</span><span style="color:${m.color}">${m.accuracy}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${m.accuracy}%;background:${m.color}"></div></div>
+        </div>
+        <div class="mini-bar-row">
+          <div class="mini-bar-label"><span>Speed</span><span style="color:${m.color}">${m.speed}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${m.speed}%;background:${m.color}77"></div></div>
+        </div>
+        <div class="mini-bar-row">
+          <div class="mini-bar-label"><span>Interpretability</span><span style="color:${m.color}">${m.interp}%</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${m.interp}%;background:${m.color}55"></div></div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function buildRows(data) {
+  return data.map(m => `
+    <tr data-domain="${m.domain}">
+      <td>
+        <span class="model-name">${m.name}</span>
+        <span class="model-sub">${m.sub}</span>
+      </td>
+      <td><span class="domain-tag tag-${m.domain}">${m.domain}</span></td>
+      <td>
+        <div class="size-chip">
+          <span style="color:${m.color}">●</span>
+          <span>${m.size}</span>
+          <span style="color:var(--muted);font-size:10px">${m.sizeNote}</span>
+        </div>
+      </td>
+      <td class="score-cell">
+        <div class="score-label">
+          <span class="score-val">${m.accuracyLabel}</span>
+        </div>
+        <div class="bar-track" style="min-width:90px">
+          <div class="bar-fill" style="width:${m.accuracy}%;background:${m.color}"></div>
+        </div>
+      </td>
+      <td class="score-cell">
+        <div class="score-label">
+          <span class="score-val">${m.speedLabel}</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width:${m.speed}%;background:${m.color}88"></div>
+        </div>
+      </td>
+      <td>
+        ${renderDots(m.interpDots, m.color)}
+        <div style="font-size:10px;color:var(--muted);margin-top:4px">${m.interpLabel}</div>
+      </td>
+      <td><span class="rec-badge ${m.rec.cls}">${m.rec.label}</span><div style="font-size:11px;color:var(--muted);margin-top:5px;max-width:180px">${m.bestFor}</div></td>
+    </tr>
+  `).join('');
+}
+
+function filterDomain(domain) {
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.domain === domain);
+  });
+  const filtered = domain === 'All' ? models : models.filter(m => m.domain === domain);
+  document.getElementById('cardsRow').innerHTML = buildCards(filtered);
+  document.getElementById('matrixBody').innerHTML = buildRows(filtered);
+}
+
+// Initial render
+filterDomain('All');
+</script>
+</body>
+</html>
